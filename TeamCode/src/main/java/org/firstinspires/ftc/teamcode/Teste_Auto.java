@@ -37,7 +37,7 @@ public class Teste_Auto extends LinearOpMode {
 
     // Giro adicional para "encostar" melhor a frente/intake nos pólens ou na faixa de coleta
     private static final double AJUSTE_GIRO_ENCOSTAR_GRAUS = 15.0;
-    private static final double DISTANCIA_ENCOSTAR_FINAL = 6.0;
+    private static final double DISTANCIA_ENCOSTAR_FINAL = 10.0;
 
     private static final double MS_POR_POLEGADA = 45.0;
     private static final double POTENCIA_RETA = 0.5;
