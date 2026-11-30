@@ -28,7 +28,6 @@ public class Teleoperado extends OpMode {
     public CRServo servo_lift; //Porta de servos 0 (Speed)
     public Servo servo_catraca; //Porta de servo 1 (Torque)
     public Servo servo_flw; //Porta de servo 2 (Speed)
-    public Servo servo_parede; //Porta de servo 3 (Torque)
 
 
     //TEMPORIZADOR DO LIFT +
@@ -59,13 +58,11 @@ public class Teleoperado extends OpMode {
         servo_lift = hardwareMap.get(CRServo.class, "servo_lift");
         servo_catraca = hardwareMap.get(Servo.class, "servo_catraca");
         servo_flw = hardwareMap.get(Servo.class, "servo_flw");
-        servo_parede = hardwareMap.get(Servo.class,"servo_parede");
 
         //EXPANDINDO O RANGE PWM PARA OS SERVOS
         ((CRServoImplEx) servo_lift).setPwmRange(new PwmControl.PwmRange(500, 2500));
         ((ServoImplEx) servo_catraca).setPwmRange(new PwmControl.PwmRange(500, 2500));
         ((ServoImplEx) servo_flw).setPwmRange(new PwmControl.PwmRange(500, 2500));
-        ((ServoImplEx) servo_parede).setPwmRange(new PwmControl.PwmRange(500, 2500));
 
         //INVERTENDO SENTIDO DOS SERVOS
         servo_lift.setDirection(CRServo.Direction.REVERSE);
@@ -192,9 +189,6 @@ public class Teleoperado extends OpMode {
 
 
 
-
-
-
         //modificar a posição para achar a certa
 
         //================================================================
@@ -215,37 +209,14 @@ public class Teleoperado extends OpMode {
         }
         //================================================================
 
-        //========================================================================
 
-        //---------------
-        //PAREDE AUXILIAR
-        //---------------
-        if (gamepad1.dpad_right) {
-            servo_parede.setPosition(1.0);
+    //-------------------------------------------------------------------------------------------------------
 
-            telemetry.addData("Parede auxiliar", "entrando em ação");
-        }
-        //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-        else if (gamepad1.dpad_left) {
-            servo_parede.setPosition(0.0);
-
-            telemetry.addData("Parede auxiliar", "indo descançar");
-        }
-        //========================================================================
-
-
-
-
-
-
-
-
-
-//----------------------------------------------------------------------------------------------------------------------------------------------
 
         // ---------
         // GAMEPAD 2
         // ---------
+
 
         //==================================================================================
 
@@ -311,9 +282,9 @@ public class Teleoperado extends OpMode {
         }
         //===================================================================================================================
 
-        //..............
+        //--------------
         //PARANDO O LIFT
-        //..............
+        //--------------
         if (gamepad2.x) {
             lift_descendo = false;
             lift_subindo = false;
@@ -337,11 +308,11 @@ public class Teleoperado extends OpMode {
         }
         //=====================================================================
 
-        //====================================================================
+        //=====================================================================
+
         //------------------
         //CONTROLE DO INTAKE
         //------------------
-
         if (gamepad2.a) {
             motor_it.setPower(1.0);
 
