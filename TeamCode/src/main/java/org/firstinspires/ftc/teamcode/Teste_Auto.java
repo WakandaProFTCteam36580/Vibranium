@@ -17,7 +17,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.drive.AprilTagWebCam;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
-@Autonomous(name = "Autonomo BioBuzz - Parte Inicial", group = "Competition")
+@Autonomous(name = "Autonomo BioBuzz - Nova Rota", group = "Competition")
 public class Teste_Auto extends LinearOpMode {
 
     // =====================================================================
@@ -30,21 +30,25 @@ public class Teste_Auto extends LinearOpMode {
     private static final double COMPENSACAO_DESLOCAMENTO_GRAUS = -3.0;
 
     // Giro principal para virar a frente (intake) em direção aos pólens após o lançamento
-    private static final double GIRO_PARA_COLETA_GRAUS = -90.0;
+    private static final double GIRO_PARA_COLETA_GRAUS = -65.0;
 
     // Distância maior para andar para frente por mais tempo capturando com o intake
-    private static final double DISTANCIA_COLETA_POLENS = 37.0;
+    private static final double DISTANCIA_COLETA_POLENS = 45.0;
 
     // Giro adicional para "encostar" melhor a frente/intake nos pólens ou na faixa de coleta
     private static final double AJUSTE_GIRO_ENCOSTAR_GRAUS = 15.0;
-    private static final double DISTANCIA_ENCOSTAR_FINAL = 10.0;
+    private static final double DISTANCIA_ENCOSTAR_FINAL = 15.0;
+
+    // Giro para a direita após capturar os pólens e avanço até o estacionamento
+    private static final double GIRO_PARA_ESTACIONAMENTO_GRAUS = -115.0;
+    private static final double DISTANCIA_ATE_ESTACIONAMENTO = 50.0;
 
     private static final double MS_POR_POLEGADA = 45.0;
     private static final double POTENCIA_RETA = 0.5;
     private static final double KP_HEADING = 0.02;
 
     // Shooter / lift / intake (mesmos parâmetros do TeleOp)
-    private static final double POT_SHOOTER = 0.63;
+    private static final double POT_SHOOTER = 0.75;
     private static final double POT_SHOOTER_FREIO = -0.07;
     private static final long SHOOTER_SPINUP_MS = 1000;
     private static final long SHOOTER_FREIO_MS = 200;
@@ -110,11 +114,14 @@ public class Teste_Auto extends LinearOpMode {
             // 2. Efetua o lançamento
             lancarElementos();
 
-            // 3. Vira, avança mais tempo para capturar e faz o giro para ficar mais encostado
+            // 3. Vira, avança para capturar os pólens e encosta
             virarECapturarPolens();
 
+            // 4. Vira para a direita e anda para frente até o estacionamento
+            irParaEstacionamento();
+
             pararTudo();
-            telemetry.addData("Status", "Parte inicial concluída!");
+            telemetry.addData("Status", "Rota concluída no estacionamento!");
             telemetry.update();
         }
     }
@@ -228,7 +235,7 @@ public class Teste_Auto extends LinearOpMode {
         motorIt.setPower(POT_INTAKE);
         andar(DISTANCIA_COLETA_POLENS);
 
-        // 3. Giro adicional para deixar o robô mais encostado + leve avanço final de coleta
+        // 3. Giro adicional para deixar o robô mais encostado + avanço final de coleta
         double giroEncostar = sentidoLado * AJUSTE_GIRO_ENCOSTAR_GRAUS;
         girarPorAngulo(giroEncostar);
         headingAlvoYaw = normalizarAngulo(headingAlvoYaw + giroEncostar);
@@ -236,6 +243,20 @@ public class Teste_Auto extends LinearOpMode {
 
         andar(DISTANCIA_ENCOSTAR_FINAL);
         motorIt.setPower(0.0);
+    }
+
+    private void irParaEstacionamento() {
+        telemetry.addData("Etapa", "4 - Virando para a direita e indo até o estacionamento");
+        telemetry.update();
+
+        double sentidoLado = (tagConfirmada >= 34 && tagConfirmada <= 37) ? -1.0 : 1.0;
+        double giroDireita = sentidoLado * GIRO_PARA_ESTACIONAMENTO_GRAUS;
+
+        girarPorAngulo(giroDireita);
+        headingAlvoYaw = normalizarAngulo(headingAlvoYaw + giroDireita);
+        sleep(120);
+
+        andar(DISTANCIA_ATE_ESTACIONAMENTO);
     }
 
     private void andar(double polegadas) {
@@ -261,7 +282,7 @@ public class Teste_Auto extends LinearOpMode {
         double erro = grausAlvo;
 
         runtime.reset();
-        while (opModeIsActive() && Math.abs(erro) > 1.5 && runtime.seconds() < 2.5) {
+        while (opModeIsActive() && Math.abs(erro) > 1.5 && runtime.seconds() < 3.5) {
             double delta = normalizarAngulo(getAnguloAtual() - anguloInicial);
             erro = grausAlvo - delta;
 
