@@ -21,13 +21,15 @@ public class Teleoperado extends OpMode {
     //MOTORES
     public DcMotor motor_dir; //Porta de motor 0 (312 RPM)
     public DcMotor motor_esq; //Porta de motor 1 (312 RPM)
-    public DcMotor motor_it; //Porta de motor 2 (+/- 4 000 RPM)
-    public DcMotor motor_sh; //Porta de motor 3 (6 000 RPM)
+    public DcMotor motor_sh; //Porta de motor 2 (6 000 RPM)
+    public DcMotor motor_it; //Porta de motor 3 (+/- 4 000 RPM)
+
 
     //SERVOS
     public CRServo servo_lift; //Porta de servos 0 (Speed)
     public Servo servo_catraca; //Porta de servo 1 (Torque)
     public Servo servo_flw; //Porta de servo 2 (Speed)
+    public CRServo servo_shooter; //Porta 3 (Speed)
 
 
     //TEMPORIZADOR DO LIFT +
@@ -58,14 +60,17 @@ public class Teleoperado extends OpMode {
         servo_lift = hardwareMap.get(CRServo.class, "servo_lift");
         servo_catraca = hardwareMap.get(Servo.class, "servo_catraca");
         servo_flw = hardwareMap.get(Servo.class, "servo_flw");
+        servo_shooter = hardwareMap.get(CRServo.class, "servo_shooter");
 
         //EXPANDINDO O RANGE PWM PARA OS SERVOS
         ((CRServoImplEx) servo_lift).setPwmRange(new PwmControl.PwmRange(500, 2500));
         ((ServoImplEx) servo_catraca).setPwmRange(new PwmControl.PwmRange(500, 2500));
         ((ServoImplEx) servo_flw).setPwmRange(new PwmControl.PwmRange(500, 2500));
+        ((CRServoImplEx) servo_shooter).setPwmRange(new PwmControl.PwmRange(500, 2500));
 
         //INVERTENDO SENTIDO DOS SERVOS
         servo_lift.setDirection(CRServo.Direction.REVERSE);
+        servo_shooter.setDirection(CRServo.Direction.REVERSE);
 
         //MENSAGEM DE INICIALIZAÇÃO
         telemetry.addData("Vibranium", "pronto para arrasar!");
@@ -225,13 +230,14 @@ public class Teleoperado extends OpMode {
         //-------------------
         if (gamepad2.right_bumper) {
             motor_sh.setPower(0.78);
+            servo_shooter.setPower(1.0);
 
             telemetry.addData("Shooter", "usando o jutsu bola de fogo em 78%");
         }
         //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
         else if (gamepad2.left_bumper) {
             motor_sh.setPower(-0.07);
-
+            servo_shooter.setPower(0);
             telemetry.addData("Shooter", "parando o jutsu bola de fogo");
         }
         //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
@@ -241,6 +247,16 @@ public class Teleoperado extends OpMode {
         //==================================================================================
 
         //========================================================================================================================
+
+        //--------------
+        //PARANDO O LIFT
+        //--------------
+        if (gamepad2.x) {
+            lift_descendo = false;
+            lift_subindo = false;
+            servo_lift.setPower(0.0);
+        }
+        //===================================================================
 
         //------------------
         //CONTROLE DO LIFT -
@@ -281,18 +297,7 @@ public class Teleoperado extends OpMode {
             telemetry.addData("Lift", "subindo (tempo: " + String.format("%.1f", subir_lift.seconds()) + "s)");
         }
         //===================================================================================================================
-
-        //--------------
-        //PARANDO O LIFT
-        //--------------
-        if (gamepad2.x) {
-            lift_descendo = false;
-            lift_subindo = false;
-            servo_lift.setPower(0.0);
-        }
-        //===================================================================
-
-        //----------------------------------
+  //----------------------------------
         //PROGRAMANDO A PORTA DO ARMAZENADOR
         //----------------------------------
         if (gamepad2.dpad_right) {
