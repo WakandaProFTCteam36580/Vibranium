@@ -32,9 +32,6 @@ public class Teste_Auto extends LinearOpMode {
     // Giro principal para virar a frente (intake) em direção aos pólens após o lançamento
     private static final double GIRO_PARA_COLETA_GRAUS = -65.0;
 
-    // Distância maior para andar para frente por mais tempo capturando com o intake
-    private static final double DISTANCIA_COLETA_POLENS = 45.0;
-
     // Giro adicional para "encostar" melhor a frente/intake nos pólens ou na faixa de coleta
     private static final double AJUSTE_GIRO_ENCOSTAR_GRAUS = 15.0;
     private static final double DISTANCIA_ENCOSTAR_FINAL = 15.0;
