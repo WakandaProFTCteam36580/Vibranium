@@ -21,46 +21,64 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 public class Teste_Auto2 extends LinearOpMode {
 
     // =====================================================================
-    // CALIBRAÇÃO DO ALINHAMENTO COM A APRILTAG
+    // CALIBRAÇÃO DO ALINHAMENTO COM A APRILTAG (SÓ EIXO X)
     // =====================================================================
-    // Câmera: frente-ESQUERDA. Shooter: frente-DIREITA.
-    // Distância lateral (câmera -> saída do shooter), na MESMA unidade do ftcPose
-    // (padrão do SDK: polegadas). MEÇA NO ROBÔ.
-    private static final double OFFSET_LATERAL_SHOOTER = 7.0;
-    // Shooter à frente da câmera = positivo; atrás = negativo.
-    private static final double OFFSET_FRONTAL_SHOOTER = 0.0;
+    // Valor de X (ftcPose.x) que CADA tag deve mostrar quando o robô está
+    // perfeitamente alinhado para lançar. Índice = id - 30.
+    //                                          30    31   32   33   34   35   36   37
+    private static final double[] TAG_X_ALVO = {15, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0};
+
+    // Distância aproximada (mesma unidade do ftcPose) do robô até a tag na hora de lançar.
+    // Só converte o erro de X em graus. O Y lido NÃO é usado.
+    private static final double DISTANCIA_REF_TAG = 40.0;
+
     // Trim final em graus (positivo = vira mais p/ esquerda).
     private static final double AJUSTE_FINO_GRAUS = 0.0;
     // Se o robô girar para o lado errado ao alinhar, troque para -1.0
     private static final double SINAL_GIRO_TAG = 1.0;
 
-    private static final double TOLERANCIA_ALINHAMENTO_GRAUS = 1.5;
+    private static final double TOLERANCIA_ALINHAMENTO_GRAUS = 3;
     private static final int MAX_TENTATIVAS_ALINHAMENTO = 4;
     private static final int AMOSTRAS_TAG = 5;
+
+    // =====================================================================
+    // BUSCA DA APRILTAG GIRANDO (etapa 4)
+    // =====================================================================
+    private static final double PASSO_BUSCA_GRAUS = 12.0;
+    private static final double LIMITE_BUSCA_GRAUS = 45.0;
+    // Primeiro sentido da busca: 1.0 = esquerda, -1.0 = direita
+    private static final double SENTIDO_BUSCA_INICIAL = 1.0;
+    private static final long TEMPO_LEITURA_BUSCA_MS = 400;
 
     // =====================================================================
     // AJUSTES DA ROTA
     // =====================================================================
     // 1) Após 1º lançamento
-    private static final double DISTANCIA_FRENTE_POS_LANC_1 = -10.0;
-    private static final double GIRO_PEGAR_POLEN_GRAUS = -65.0;
-    private static final double DISTANCIA_COLETA_POLENS_1 = 35.0;
-    private static final double GIRO_ALINHAR_POS_POLEN_GRAUS = 65.0;
-    private static final double DISTANCIA_FRENTE_ALINHADO = 15.0;
+    private static final double DISTANCIA_FRENTE_POS_LANC_1 = -15.0;
+    private static final double GIRO_PEGAR_POLEN_GRAUS = -90.0;
+    private static final double DISTANCIA_COLETA_POLENS_1 = 30.0;
+    private static final double GIRO_ALINHAR_POS_POLEN_GRAUS = 70.0;
+    private static final double DISTANCIA_FRENTE_ALINHADO = 20.0;
+    // Curva pequena para a direita e avanço curto após DISTANCIA_FRENTE_ALINHADO
+    private static final double GIRO_CURVA_DIREITA_POS_ALINHADO = -20.0;
+    private static final double DISTANCIA_FRENTE_POS_CURVA_DIREITA = -20.0;
+
+    private static final double GIRO_CURVA_ESQUERDA_POS_ALINHADO = 13.0;
 
     // 2) Ré até o estacionamento
-    private static final double DISTANCIA_RE_ESTACIONAMENTO_1 = 50.0;
+    private static final double DISTANCIA_RE_ESTACIONAMENTO_1 = 65.0;
 
     // 3) Diagonal para ler AprilTag e lançar
     private static final double GIRO_DIAGONAL_TAG_GRAUS = -135.0;
     private static final long TEMPO_LEITURA_TAG_MS = 1200;
 
     // 4) Após 2º lançamento
-    private static final double AJUSTE_CONSERTO_POS_LANC_2_GRAUS = 135.0;
-    private static final double DISTANCIA_ATE_FLOWER = 15.0;
-    private static final double DISTANCIA_COLETA_FLOWER_POLENS = 25.0;
+    private static final double AJUSTE_CONSERTO_POS_LANC_2_GRAUS = 120.0;
+    private static final double DISTANCIA_ATE_FLOWER = 50.0;
     private static final long TEMPO_INTAKE_FLOWER_MS = 1200;
-    private static final double DISTANCIA_RE_ESTACIONAMENTO_FINAL = 50.0;
+    private static final double DISTANCIA_RE_ESTACIONAMENTO_FINAL = 25.0;
+
+    private static final double GIRO_FINAL = 25;
 
     private static final double MS_POR_POLEGADA = 45.0;
     private static final double POTENCIA_RETA = 0.5;
@@ -79,8 +97,10 @@ public class Teste_Auto2 extends LinearOpMode {
     private int tagConfirmada = -1;
     private int ladoTravado = 0;          // 0 = livre, 1 = tags 30-33, 2 = tags 34-37
     private boolean temDadoTag = false;
-    private double tagX = 0.0;            // + = direita da câmera
-    private double tagY = 0.0;            // + = à frente da câmera
+    private double tagX = 0.0;            // X bruto da última leitura (telemetria)
+    private double tagY = 0.0;            // Y bruto da última leitura (só telemetria)
+    private double erroXMedio = 0.0;      // erro em X já descontado o alvo de cada tag
+    private boolean achouTagNaBusca = false;
 
     // Motores e Servos
     private DcMotor motorDir;
@@ -115,8 +135,9 @@ public class Teste_Auto2 extends LinearOpMode {
             if (tagConfirmada != -1) {
                 String lado = (tagConfirmada <= 33) ? "LADO 1 (Tags 30-33)" : "LADO 2 (Tags 34-37)";
                 telemetry.addData("Tag", lado + " - ID " + tagConfirmada);
-                telemetry.addData("Tag X / Y", "%.1f / %.1f", tagX, tagY);
-                telemetry.addData("Erro p/ shooter", "%.1f deg", calcularErroShooter(tagX, tagY));
+                telemetry.addData("X lido / X alvo", "%.1f / %.1f", tagX, alvoXDaTag(tagConfirmada));
+                telemetry.addData("Erro X", "%.1f", erroXMedio);
+                telemetry.addData("Erro p/ shooter", "%.1f deg", calcularErroShooter(erroXMedio));
             } else {
                 telemetry.addData("Tag", "Nenhuma tag (30-37) detectada");
             }
@@ -150,31 +171,42 @@ public class Teste_Auto2 extends LinearOpMode {
             lancarElementos();
 
             // ---------------------------------------------------------
-            // 2. Frente, vira p/ pegar pólen, vira p/ alinhar, frente
+            // 2. Frente, vira p/ pegar pólen, vira p/ alinhar, frente, curva direita e frente
             // ---------------------------------------------------------
-            telemetry.addData("Etapa", "2 - Frente, vira pegar pólen, vira alinhar e frente");
+            telemetry.addData("Etapa", "2 - Frente, pólen, alinhar, frente, curva dir e frente");
             telemetry.update();
 
             andar(DISTANCIA_FRENTE_POS_LANC_1);
-            sleep(100);
+            sleep(1);
 
             double giroPegar = sentidoLado * GIRO_PEGAR_POLEN_GRAUS;
             girarPorAngulo(giroPegar);
             headingAlvoYaw = normalizarAngulo(headingAlvoYaw + giroPegar);
-            sleep(100);
+            sleep(1);
 
-            motorIt.setPower(POT_INTAKE);
             andar(DISTANCIA_COLETA_POLENS_1);
-            motorIt.setPower(0.0);
-            sleep(100);
+            sleep(1);
 
             double giroAlinhar = sentidoLado * GIRO_ALINHAR_POS_POLEN_GRAUS;
             girarPorAngulo(giroAlinhar);
             headingAlvoYaw = normalizarAngulo(headingAlvoYaw + giroAlinhar);
-            sleep(100);
+            sleep(1);
 
             andar(DISTANCIA_FRENTE_ALINHADO);
-            sleep(100);
+            sleep(1);
+
+            motorIt.setPower(POT_INTAKE);
+            sleep(2000);
+            motorIt.setPower(0.0);
+            sleep(1);
+
+            andar(DISTANCIA_FRENTE_POS_CURVA_DIREITA);
+            sleep(1);
+
+            double giroCurvaEsquerda = sentidoLado * GIRO_CURVA_ESQUERDA_POS_ALINHADO;
+            girarPorAngulo(giroCurvaEsquerda);
+            headingAlvoYaw = normalizarAngulo(headingAlvoYaw + giroCurvaEsquerda);
+            sleep(1);
 
             // ---------------------------------------------------------
             // 3. Ré até o estacionamento
@@ -183,22 +215,35 @@ public class Teste_Auto2 extends LinearOpMode {
             telemetry.update();
 
             andar(-Math.abs(DISTANCIA_RE_ESTACIONAMENTO_1));
-            sleep(120);
+            sleep(12);
 
             // ---------------------------------------------------------
-            // 4. Gira na diagonal, alinha o SHOOTER pela tag e faz o 2º lançamento
+            // 4. Gira na diagonal, PROCURA a tag girando, alinha o SHOOTER e lança
+            //    Se não achar a tag em toda a varredura, lança mesmo assim.
             // ---------------------------------------------------------
-            telemetry.addData("Etapa", "4 - Diagonal, alinhando shooter e lançando");
+            telemetry.addData("Etapa", "4 - Diagonal, procurando tag, alinhando e lançando");
             telemetry.update();
 
             double giroDiagonal = sentidoLado * GIRO_DIAGONAL_TAG_GRAUS;
             girarPorAngulo(giroDiagonal);
             headingAlvoYaw = normalizarAngulo(headingAlvoYaw + giroDiagonal);
-            sleep(200);
+            sleep(2);
 
             iniciarCamera();
-            double giroAlinhamento = alinharShooterComTag(false);
-            headingAlvoYaw = normalizarAngulo(headingAlvoYaw + giroAlinhamento);
+
+            // 4a) Busca girando (volta à posição inicial se não achar)
+            achouTagNaBusca = false;
+            double giroBusca = procurarTagGirando();
+            headingAlvoYaw = normalizarAngulo(headingAlvoYaw + giroBusca);
+
+            // 4b) Se achou, alinha pelo erro em X (média das leituras)
+            if (achouTagNaBusca) {
+                double giroAlinhamento = alinharShooterComTag(false);
+                headingAlvoYaw = normalizarAngulo(headingAlvoYaw + giroAlinhamento);
+            } else {
+                telemetry.addData("Etapa 4", "Tag NAO encontrada na busca - lançando mesmo assim");
+                telemetry.update();
+            }
             pararCamera();
 
             lancarElementos();
@@ -212,16 +257,16 @@ public class Teste_Auto2 extends LinearOpMode {
             double giroConserto = sentidoLado * AJUSTE_CONSERTO_POS_LANC_2_GRAUS;
             girarPorAngulo(giroConserto);
             headingAlvoYaw = normalizarAngulo(headingAlvoYaw + giroConserto);
-            sleep(100);
+            sleep(1);
 
             andar(DISTANCIA_ATE_FLOWER);
-            sleep(100);
-
+            sleep(1);
             motorIt.setPower(POT_INTAKE);
-            andar(DISTANCIA_COLETA_FLOWER_POLENS);
             sleep(TEMPO_INTAKE_FLOWER_MS);
             motorIt.setPower(0.0);
-            sleep(100);
+            andar(-8);
+            girarPorAngulo(GIRO_FINAL);
+            sleep(1);
 
             andar(-Math.abs(DISTANCIA_RE_ESTACIONAMENTO_FINAL));
             sleep(120);
@@ -308,6 +353,11 @@ public class Teste_Auto2 extends LinearOpMode {
         return ladoTravado == 0 || ladoDaTag(id) == ladoTravado;
     }
 
+    // X alvo calibrado da tag (id deve estar entre 30 e 37)
+    private double alvoXDaTag(int id) {
+        return TAG_X_ALVO[id - 30];
+    }
+
     // Leitura simples (usada antes do PLAY)
     private boolean localizarAprilTags() {
         if (!cameraAtiva) return false;
@@ -320,6 +370,7 @@ public class Teste_Auto2 extends LinearOpMode {
             if (d.ftcPose != null) {
                 tagX = d.ftcPose.x;
                 tagY = d.ftcPose.y;
+                erroXMedio = d.ftcPose.x - alvoXDaTag(d.id);
                 temDadoTag = true;
             }
             return true;
@@ -327,10 +378,13 @@ public class Teste_Auto2 extends LinearOpMode {
         return false;
     }
 
-    // Leitura fresca: média de várias amostras para reduzir ruído
+    // Leitura fresca: média do ERRO EM X (x lido - alvo da tag) de várias amostras.
+    // Como cada amostra já é descontada do alvo da própria tag, ler 34 e 35
+    // alternadamente não desloca a média.
     private boolean lerTagFresca(long timeoutMs) {
         if (!cameraAtiva) return false;
 
+        double somaErroX = 0.0;
         double somaX = 0.0;
         double somaY = 0.0;
         int n = 0;
@@ -340,6 +394,7 @@ public class Teste_Auto2 extends LinearOpMode {
             tagWebCam.update();
             AprilTagSingleDetection d = tagWebCam.getFirstDetectedTag();
             if (d != null && d.ftcPose != null && tagValida(d.id)) {
+                somaErroX += d.ftcPose.x - alvoXDaTag(d.id);
                 somaX += d.ftcPose.x;
                 somaY += d.ftcPose.y;
                 n++;
@@ -349,18 +404,65 @@ public class Teste_Auto2 extends LinearOpMode {
 
         if (n == 0) return false;
 
+        erroXMedio = somaErroX / n;
         tagX = somaX / n;
         tagY = somaY / n;
         temDadoTag = true;
         return true;
     }
 
-    // Ângulo (graus) que o robô precisa girar para apontar o SHOOTER para a tag.
-    // Positivo = girar p/ esquerda (anti-horário). x: + direita, y: + frente.
-    private double calcularErroShooter(double x, double y) {
-        double xRelShooter = x - OFFSET_LATERAL_SHOOTER;
-        double yRelShooter = y - OFFSET_FRONTAL_SHOOTER;
-        return Math.toDegrees(Math.atan2(-xRelShooter, yRelShooter)) + AJUSTE_FINO_GRAUS;
+    // Procura a tag girando em passos: primeiro para um lado (até LIMITE_BUSCA_GRAUS),
+    // depois para o outro (até 2 x LIMITE_BUSCA_GRAUS).
+    // - Achou: para de girar, marca achouTagNaBusca = true e retorna o giro feito.
+    // - Não achou: volta à posição inicial, achouTagNaBusca fica false e retorna 0.
+    private double procurarTagGirando() {
+        double totalGiro = 0.0;
+
+        telemetry.addData("Busca", "Lendo na posição atual...");
+        telemetry.update();
+        if (lerTagFresca(TEMPO_LEITURA_BUSCA_MS)) {
+            achouTagNaBusca = true;
+            return 0.0;
+        }
+
+        double sentido = SENTIDO_BUSCA_INICIAL;
+        for (int fase = 0; fase < 2; fase++) {
+            double limiteFase = (fase == 0) ? LIMITE_BUSCA_GRAUS : 2.0 * LIMITE_BUSCA_GRAUS;
+            double giradoNaFase = 0.0;
+
+            while (opModeIsActive() && giradoNaFase < limiteFase) {
+                double passo = Math.min(PASSO_BUSCA_GRAUS, limiteFase - giradoNaFase);
+                double giro = sentido * passo;
+
+                girarPorAngulo(giro);
+                totalGiro += giro;
+                giradoNaFase += passo;
+                sleep(150); // deixa o robô parar antes de ler
+
+                telemetry.addData("Busca", "girado %.0f graus | procurando tag...", totalGiro);
+                telemetry.update();
+
+                if (lerTagFresca(TEMPO_LEITURA_BUSCA_MS)) {
+                    achouTagNaBusca = true;
+                    return totalGiro;
+                }
+            }
+            sentido = -sentido;
+        }
+
+        // Não achou: volta para a posição em que estava antes da busca
+        if (opModeIsActive()) {
+            girarPorAngulo(-totalGiro);
+            sleep(100);
+        }
+        return 0.0;
+    }
+
+    // Ângulo (graus) que o robô precisa girar para zerar o erro em X.
+    // Usa só o X (descontado o alvo da tag) e uma distância de referência fixa.
+    // Positivo = girar p/ esquerda (anti-horário). erroX > 0 = tag à direita do alvo.
+    private double calcularErroShooter(double erroX) {
+        return Math.toDegrees(Math.atan2(-erroX, DISTANCIA_REF_TAG)) + AJUSTE_FINO_GRAUS;
     }
 
     // Alinha em malha fechada: lê -> gira -> espera parar -> lê de novo.
@@ -379,9 +481,9 @@ public class Teste_Auto2 extends LinearOpMode {
                 break;
             }
 
-            double erro = calcularErroShooter(tagX, tagY);
-            telemetry.addData("Alinhamento", "tentativa %d | erro %.1f deg | X %.1f Y %.1f",
-                    i + 1, erro, tagX, tagY);
+            double erro = calcularErroShooter(erroXMedio);
+            telemetry.addData("Alinhamento", "tentativa %d | erro %.1f deg | erro X %.1f | X %.1f",
+                    i + 1, erro, erroXMedio, tagX);
             telemetry.update();
 
             if (Math.abs(erro) <= TOLERANCIA_ALINHAMENTO_GRAUS) break;
