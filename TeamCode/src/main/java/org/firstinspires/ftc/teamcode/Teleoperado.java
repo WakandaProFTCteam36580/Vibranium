@@ -38,7 +38,7 @@ public class Teleoperado extends OpMode {
     //TEMPORIZADOR DO LIFT +
     public ElapsedTime subir_lift = new ElapsedTime();
     public boolean lift_subindo = false;
-    public double tempop_lift = 46.7; //TEMPO DE ATIVAÇÃO
+    public double tempop_lift = 46.7; //TEMPO DE ATIVAÇÃO (se for mudar pra 35cm = 81,725seg = 1min 21seg 725miseg
 
     //TEMPORIZADOR DO LIFT -
     public ElapsedTime descer_lift = new ElapsedTime();
