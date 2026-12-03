@@ -11,6 +11,9 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.drive.AprilTagWebCam;
+import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
+
 @TeleOp(name = "Teleoperado")
 public class Teleoperado extends OpMode {
 
@@ -43,6 +46,32 @@ public class Teleoperado extends OpMode {
     public double tempon_lift = 46.7; //TEMPO DE ATIVAÇÃO
 
 
+    //---------------------------------------------
+    //ALINHAMENTO COM APRILTAG (GAMEPAD 1 - BOTÃO X)
+    //---------------------------------------------
+    private final AprilTagWebCam tagWebCam = new AprilTagWebCam();
+    private boolean cameraAtiva = false;
+
+    // Valor de X (ftcPose.x) que CADA tag mostra quando o robô está alinhado p/ lançar.
+    // Índice = id - 30. USE OS MESMOS VALORES CALIBRADOS NO AUTÔNOMO.
+    //                                          30   31   32   33   34   35   36   37
+    private static final double[] TAG_X_ALVO = {7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0};
+
+    // Distância aproximada (mesma unidade do ftcPose) do robô até a tag ao lançar
+    private static final double DISTANCIA_REF_TAG = 40.0;
+    // Trim em graus (positivo = vira mais p/ esquerda)
+    private static final double AJUSTE_FINO_GRAUS = 0.0;
+    // Se girar para o lado errado, troque para -1.0
+    private static final double SINAL_GIRO_TAG = 1.0;
+
+    // Quanto menor, mais preciso (e mais chance de oscilar)
+    private static final double TOLERANCIA_GRAUS = 2.0;
+    // Correção BRUSCA: ganho alto + potência mínima alta
+    private static final double KP_GIRO = 0.05;      // potência por grau de erro
+    private static final double POT_MIN_GIRO = 0.30; // nunca gira mais fraco que isso
+    private static final double POT_MAX_GIRO = 0.80;
+
+
     @Override
     public void init() {
         //IMPORTANDO AS VARIÁVEIS DOS SERVOS E DOS MOTORES
@@ -71,6 +100,10 @@ public class Teleoperado extends OpMode {
         //INVERTENDO SENTIDO DOS SERVOS
         servo_lift.setDirection(CRServo.Direction.REVERSE);
         servo_shooter.setDirection(CRServo.Direction.REVERSE);
+
+        //INICIANDO A CÂMERA DAS APRILTAGS
+        tagWebCam.init(hardwareMap, telemetry);
+        cameraAtiva = true;
 
         //MENSAGEM DE INICIALIZAÇÃO
         telemetry.addData("Vibranium", "pronto para arrasar!");
@@ -148,7 +181,7 @@ public class Teleoperado extends OpMode {
             }
             //================================================================================
 
-        //------------------------------------------------------------------------------------------------------
+            //------------------------------------------------------------------------------------------------------
             //--------------
             //MOTOR ESQUERDO
             //--------------
@@ -215,7 +248,7 @@ public class Teleoperado extends OpMode {
         //================================================================
 
 
-    //-------------------------------------------------------------------------------------------------------
+        //-------------------------------------------------------------------------------------------------------
 
 
         // ---------
@@ -297,7 +330,7 @@ public class Teleoperado extends OpMode {
             telemetry.addData("Lift", "subindo (tempo: " + String.format("%.1f", subir_lift.seconds()) + "s)");
         }
         //===================================================================================================================
-  //----------------------------------
+        //----------------------------------
         //PROGRAMANDO A PORTA DO ARMAZENADOR
         //----------------------------------
         if (gamepad2.dpad_right) {
@@ -335,7 +368,69 @@ public class Teleoperado extends OpMode {
         }
         //====================================================================
 
+        //=====================================================================
+        //-------------------------------------------
+        //ALINHAMENTO COM APRILTAG (SEGURAR X - GAMEPAD 1)
+        //-------------------------------------------
+        // Fica por último de propósito: sobrescreve a potência dos motores de
+        // tração só enquanto o X estiver pressionado. Ao soltar, o controle
+        // manual acima volta a valer no mesmo instante.
+        if (gamepad1.x) {
+            alinharComAprilTag();
+        }
+        //=====================================================================
+
         //ATUALIZANDO TODAS AS TELEMETRIAS
         telemetry.update();
+    }
+
+    @Override
+    public void stop() {
+        motor_dir.setPower(0.0);
+        motor_esq.setPower(0.0);
+        if (cameraAtiva) {
+            tagWebCam.stop();
+            cameraAtiva = false;
+        }
+    }
+
+    // =====================================================================
+    // ALINHAMENTO COM APRILTAG
+    // =====================================================================
+    // Chamado a cada ciclo enquanto o X está pressionado.
+    // Lê a tag, calcula o erro em X (descontado o alvo da tag) e gira
+    // de forma brusca até zerar. Sem tag à vista, fica parado.
+    private void alinharComAprilTag() {
+        tagWebCam.update();
+        AprilTagSingleDetection d = tagWebCam.getFirstDetectedTag();
+
+        if (d == null || d.ftcPose == null || d.id < 30 || d.id > 37) {
+            motor_dir.setPower(0.0);
+            motor_esq.setPower(0.0);
+            telemetry.addData("AprilTag", "procurando... (nenhuma tag 30-37 à vista)");
+            return;
+        }
+
+        double erroX = d.ftcPose.x - TAG_X_ALVO[d.id - 30];
+        double erroGraus = SINAL_GIRO_TAG
+                * (Math.toDegrees(Math.atan2(-erroX, DISTANCIA_REF_TAG)) + AJUSTE_FINO_GRAUS);
+
+        telemetry.addData("AprilTag", "ID %d | X %.1f | erro X %.1f | erro %.1f graus",
+                d.id, d.ftcPose.x, erroX, erroGraus);
+
+        if (Math.abs(erroGraus) <= TOLERANCIA_GRAUS) {
+            motor_dir.setPower(0.0);
+            motor_esq.setPower(0.0);
+            telemetry.addData("AprilTag", "ALINHADO");
+            return;
+        }
+
+        // Correção brusca: potência proporcional, mas nunca abaixo do mínimo
+        double pot = Math.abs(erroGraus) * KP_GIRO;
+        pot = Math.max(POT_MIN_GIRO, Math.min(POT_MAX_GIRO, pot));
+        pot *= Math.signum(erroGraus); // erro positivo = girar para a esquerda
+
+        motor_dir.setPower(pot);
+        motor_esq.setPower(-pot);
     }
 }
