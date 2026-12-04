@@ -29,22 +29,9 @@ public class Teleoperado extends OpMode {
 
 
     //SERVOS
-    public CRServo servo_lift; //Porta de servos 0 (Speed)
-    public Servo servo_catraca; //Porta de servo 1 (Torque)
-    public Servo servo_flw; //Porta de servo 2 (Speed)
-    public CRServo servo_shooter; //Porta 3 (Speed)
-
-
-    //TEMPORIZADOR DO LIFT +
-    public ElapsedTime subir_lift = new ElapsedTime();
-    public boolean lift_subindo = false;
-    public double tempop_lift = 46.7; //TEMPO DE ATIVAÇÃO (se for mudar pra 35cm = 81,725seg = 1min 21seg 725miseg
-
-    //TEMPORIZADOR DO LIFT -
-    public ElapsedTime descer_lift = new ElapsedTime();
-    public boolean lift_descendo = false;
-    public double tempon_lift = 46.7; //TEMPO DE ATIVAÇÃO
-
+    public CRServo servoit_esq; //Porta de servos 0
+    public CRServo servoit_dir; //Porta de servos 1
+    public Servo servo_catraca; //Porta de servo 2 (Torque)
 
     //---------------------------------------------
     //ALINHAMENTO COM APRILTAG (GAMEPAD 1 - BOTÃO X)
@@ -86,20 +73,17 @@ public class Teleoperado extends OpMode {
         motor_sh.setDirection(DcMotorSimple.Direction.REVERSE);
 
         //IMPORTANDO AS VARIÁVEIS DOS SERVOS
-        servo_lift = hardwareMap.get(CRServo.class, "servo_lift");
+        servoit_dir = hardwareMap.get(CRServo.class, "servoit_dir");
+        servoit_esq = hardwareMap.get(CRServo.class, "servoit_esq");
         servo_catraca = hardwareMap.get(Servo.class, "servo_catraca");
-        servo_flw = hardwareMap.get(Servo.class, "servo_flw");
-        servo_shooter = hardwareMap.get(CRServo.class, "servo_shooter");
 
         //EXPANDINDO O RANGE PWM PARA OS SERVOS
-        ((CRServoImplEx) servo_lift).setPwmRange(new PwmControl.PwmRange(500, 2500));
+        ((CRServoImplEx) servoit_dir).setPwmRange(new PwmControl.PwmRange(500, 2500));
+        ((CRServoImplEx) servoit_esq).setPwmRange(new PwmControl.PwmRange(500, 2500));
         ((ServoImplEx) servo_catraca).setPwmRange(new PwmControl.PwmRange(500, 2500));
-        ((ServoImplEx) servo_flw).setPwmRange(new PwmControl.PwmRange(500, 2500));
-        ((CRServoImplEx) servo_shooter).setPwmRange(new PwmControl.PwmRange(500, 2500));
 
         //INVERTENDO SENTIDO DOS SERVOS
-        servo_lift.setDirection(CRServo.Direction.REVERSE);
-        servo_shooter.setDirection(CRServo.Direction.REVERSE);
+        servoit_esq.setDirection(CRServo.Direction.REVERSE);
 
         //INICIANDO A CÂMERA DAS APRILTAGS
         tagWebCam.init(hardwareMap, telemetry);
@@ -217,119 +201,27 @@ public class Teleoperado extends OpMode {
             }
 
         }
-        //=====================================================================================
-
-
-
-
-
-
-
-
-
-        //modificar a posição para achar a certa
-
-        //================================================================
-
-        //---------------
-        //INTAKE AUXILIAR
-        //---------------
-        if (gamepad1.dpad_up) {
-            servo_flw.setPosition(1.0);
-
-            telemetry.addData("intake auxiliar", "descendo");
-        }
-        //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-        else if (gamepad1.dpad_down) {
-            servo_flw.setPosition(0.0);
-
-            telemetry.addData("intake auxiliar", "subindo");
-        }
-        //================================================================
-
-
-        //-------------------------------------------------------------------------------------------------------
-
 
         // ---------
         // GAMEPAD 2
         // ---------
 
-
-        //==================================================================================
-
-        //-------------------
         //CONTROLE DO SHOOTER
         //-------------------
         if (gamepad2.right_bumper) {
             motor_sh.setPower(0.78);
-            servo_shooter.setPower(1.0);
-
             telemetry.addData("Shooter", "usando o jutsu bola de fogo em 78%");
         }
         //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
         else if (gamepad2.left_bumper) {
             motor_sh.setPower(-0.07);
-            servo_shooter.setPower(0);
             telemetry.addData("Shooter", "parando o jutsu bola de fogo");
         }
         //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
         else {
             motor_sh.setPower(0);
         }
-        //==================================================================================
 
-        //========================================================================================================================
-
-        //--------------
-        //PARANDO O LIFT
-        //--------------
-        if (gamepad2.x) {
-            lift_descendo = false;
-            lift_subindo = false;
-            servo_lift.setPower(0.0);
-        }
-        //===================================================================
-
-        //------------------
-        //CONTROLE DO LIFT -
-        //------------------
-        if (gamepad2.dpad_down && !lift_descendo) {
-            descer_lift.reset();
-            lift_descendo = true;
-            lift_subindo = false;
-            servo_lift.setPower(-1.0);
-        }
-        //:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-        if (lift_descendo && descer_lift.seconds() >= tempon_lift) {
-            servo_lift.setPower(0.0);
-            lift_descendo = false;
-        }
-        //:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-        if (lift_descendo){
-            telemetry.addData("Lift", "descendo (tempo: " + String.format("%.1f", descer_lift.seconds()) + "s)");
-        }
-        //=====================================================================================================================
-
-        //------------------
-        //CONTROLE DO LIFT +
-        //------------------
-        if (gamepad2.dpad_up && !lift_subindo) {
-            subir_lift.reset();
-            lift_subindo = true;
-            lift_descendo = false;
-            servo_lift.setPower(1.0);
-        }
-        //:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-        if (lift_subindo && subir_lift.seconds() >= tempop_lift) {
-            servo_lift.setPower(0.0);
-            lift_subindo = false;
-        }
-        //:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-        if (lift_subindo){
-            telemetry.addData("Lift", "subindo (tempo: " + String.format("%.1f", subir_lift.seconds()) + "s)");
-        }
-        //===================================================================================================================
         //----------------------------------
         //PROGRAMANDO A PORTA DO ARMAZENADOR
         //----------------------------------
@@ -353,18 +245,23 @@ public class Teleoperado extends OpMode {
         //------------------
         if (gamepad2.a) {
             motor_it.setPower(1.0);
+            servoit_esq.setPower(1.0);
+            servoit_dir.setPower(1.0);
 
             telemetry.addData("Intake", "sugando tudo!");
         }
         //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
         else if (gamepad2.b) {
             motor_it.setPower(-1.0);
-
+            servoit_esq.setPower(1.0);
+            servoit_dir.setPower(1.0);
             telemetry.addData("Intake", "cuspindo as esferas?!");
         }
         //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
         else {
             motor_it.setPower(0);
+            servoit_esq.setPower(1.0);
+            servoit_dir.setPower(1.0);
         }
         //====================================================================
 
