@@ -23,10 +23,13 @@ public class Teste_Auto2 extends LinearOpMode {
     // =====================================================================
     // CALIBRAÇÃO DO ALINHAMENTO COM A APRILTAG (SÓ EIXO X)
     // =====================================================================
+    // A câmera fica logo abaixo do shooter, ALINHADA com ele. Então, com o shooter
+    // mirado certo, a tag deve aparecer perto do centro (X perto de 0).
     // Valor de X (ftcPose.x) que CADA tag deve mostrar quando o robô está
     // perfeitamente alinhado para lançar. Índice = id - 30.
-    //                                          30    31   32   33   34   35   36   37
-    private static final double[] TAG_X_ALVO = {15, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0};
+    // RECALIBRE: os valores antigos eram da câmera em outra posição.
+    //                                          30   31   32   33   34   35   36   37
+    private static final double[] TAG_X_ALVO = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
 
     // Distância aproximada (mesma unidade do ftcPose) do robô até a tag na hora de lançar.
     // Só converte o erro de X em graus. O Y lido NÃO é usado.
@@ -40,6 +43,19 @@ public class Teste_Auto2 extends LinearOpMode {
     private static final double TOLERANCIA_ALINHAMENTO_GRAUS = 3;
     private static final int MAX_TENTATIVAS_ALINHAMENTO = 4;
     private static final int AMOSTRAS_TAG = 5;
+
+    // =====================================================================
+    // CATRACA (porta entre o intake e o shooter)
+    // Fechada = pólens acumulam no intake. Aberta = passam direto p/ o shooter.
+    // Posições iguais às do teleop (dpad_left = 0.65 abre p/ shooter).
+    // CONFIRA no robô qual posição é aberta e qual é fechada.
+    // =====================================================================
+    private static final double CATRACA_ABERTA = 0.65;
+    private static final double CATRACA_FECHADA = 0.35;
+    // Tempo para o servo chegar na posição (ms)
+    private static final long TEMPO_CATRACA_MS = 300;
+    // Tempo com intake empurrando os pólens para o shooter durante o lançamento (ms)
+    private static final long TEMPO_ALIMENTACAO_MS = 1500;
 
     // =====================================================================
     // BUSCA DA APRILTAG GIRANDO (etapa 4)
@@ -59,8 +75,7 @@ public class Teste_Auto2 extends LinearOpMode {
     private static final double DISTANCIA_COLETA_POLENS_1 = 30.0;
     private static final double GIRO_ALINHAR_POS_POLEN_GRAUS = 70.0;
     private static final double DISTANCIA_FRENTE_ALINHADO = 20.0;
-    // Curva pequena para a direita e avanço curto após DISTANCIA_FRENTE_ALINHADO
-    private static final double GIRO_CURVA_DIREITA_POS_ALINHADO = -20.0;
+    // Avanço curto após o intake, antes da curva para a esquerda
     private static final double DISTANCIA_FRENTE_POS_CURVA_DIREITA = -20.0;
 
     private static final double GIRO_CURVA_ESQUERDA_POS_ALINHADO = 13.0;
@@ -84,7 +99,7 @@ public class Teste_Auto2 extends LinearOpMode {
     private static final double POTENCIA_RETA = 0.5;
     private static final double KP_HEADING = 0.02;
 
-    // Shooter / intake (mesmos parâmetros do TeleOp)
+    // Shooter / intake
     private static final double POT_SHOOTER = 0.75;
     private static final double POT_SHOOTER_FREIO = -0.07;
     private static final long SHOOTER_SPINUP_MS = 1000;
@@ -98,7 +113,6 @@ public class Teste_Auto2 extends LinearOpMode {
     private int ladoTravado = 0;          // 0 = livre, 1 = tags 30-33, 2 = tags 34-37
     private boolean temDadoTag = false;
     private double tagX = 0.0;            // X bruto da última leitura (telemetria)
-    private double tagY = 0.0;            // Y bruto da última leitura (só telemetria)
     private double erroXMedio = 0.0;      // erro em X já descontado o alvo de cada tag
     private boolean achouTagNaBusca = false;
 
@@ -108,9 +122,9 @@ public class Teste_Auto2 extends LinearOpMode {
     private DcMotor motorIt;
     private DcMotor motorSh;
 
-    private CRServo servoLift;
+    private CRServo servoitEsq;
+    private CRServo servoitDir;
     private Servo servoCatraca;
-    private Servo servoFlw;
 
     private IMU imu;
     private double headingAlvoYaw = 0.0;
@@ -171,11 +185,13 @@ public class Teste_Auto2 extends LinearOpMode {
             lancarElementos();
 
             // ---------------------------------------------------------
-            // 2. Frente, vira p/ pegar pólen, vira p/ alinhar, frente, curva direita e frente
+            // 2. Frente, vira p/ pegar pólen, vira p/ alinhar, frente e curva esquerda
+            //    (catraca fechada: os pólens acumulam no intake)
             // ---------------------------------------------------------
-            telemetry.addData("Etapa", "2 - Frente, pólen, alinhar, frente, curva dir e frente");
+            telemetry.addData("Etapa", "2 - Frente, pólen, alinhar, frente e curva");
             telemetry.update();
 
+            modoColeta();
             andar(DISTANCIA_FRENTE_POS_LANC_1);
             sleep(1);
 
@@ -195,9 +211,9 @@ public class Teste_Auto2 extends LinearOpMode {
             andar(DISTANCIA_FRENTE_ALINHADO);
             sleep(1);
 
-            motorIt.setPower(POT_INTAKE);
+            ligarIntake(POT_INTAKE);
             sleep(2000);
-            motorIt.setPower(0.0);
+            ligarIntake(0.0);
             sleep(1);
 
             andar(DISTANCIA_FRENTE_POS_CURVA_DIREITA);
@@ -261,9 +277,9 @@ public class Teste_Auto2 extends LinearOpMode {
 
             andar(DISTANCIA_ATE_FLOWER);
             sleep(1);
-            motorIt.setPower(POT_INTAKE);
+            ligarIntake(POT_INTAKE);
             sleep(TEMPO_INTAKE_FLOWER_MS);
-            motorIt.setPower(0.0);
+            ligarIntake(0.0);
             andar(-8);
             girarPorAngulo(GIRO_FINAL);
             sleep(1);
@@ -290,9 +306,9 @@ public class Teste_Auto2 extends LinearOpMode {
         motorIt = hardwareMap.get(DcMotor.class, "motor_it");
         motorSh = hardwareMap.get(DcMotor.class, "motor_sh");
 
-        servoLift = hardwareMap.get(CRServo.class, "servo_lift");
+        servoitDir = hardwareMap.get(CRServo.class, "servoit_dir");
+        servoitEsq = hardwareMap.get(CRServo.class, "servoit_esq");
         servoCatraca = hardwareMap.get(Servo.class, "servo_catraca");
-        servoFlw = hardwareMap.get(Servo.class, "servo_flw");
 
         motorDir.setDirection(DcMotorSimple.Direction.REVERSE);
         motorEsq.setDirection(DcMotorSimple.Direction.FORWARD);
@@ -303,17 +319,20 @@ public class Teste_Auto2 extends LinearOpMode {
         motorEsq.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         motorIt.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        if (servoLift instanceof CRServoImplEx) {
-            ((CRServoImplEx) servoLift).setPwmRange(new PwmControl.PwmRange(500, 2500));
+        if (servoitDir instanceof CRServoImplEx) {
+            ((CRServoImplEx) servoitDir).setPwmRange(new PwmControl.PwmRange(500, 2500));
+        }
+        if (servoitEsq instanceof CRServoImplEx) {
+            ((CRServoImplEx) servoitEsq).setPwmRange(new PwmControl.PwmRange(500, 2500));
         }
         if (servoCatraca instanceof ServoImplEx) {
             ((ServoImplEx) servoCatraca).setPwmRange(new PwmControl.PwmRange(500, 2500));
         }
-        if (servoFlw instanceof ServoImplEx) {
-            ((ServoImplEx) servoFlw).setPwmRange(new PwmControl.PwmRange(500, 2500));
-        }
-        servoLift.setDirection(CRServo.Direction.REVERSE);
-        servoCatraca.setDirection(Servo.Direction.REVERSE);
+        // Mesmas direções do teleop (a catraca NÃO é invertida)
+        servoitEsq.setDirection(CRServo.Direction.REVERSE);
+
+        // Catraca começa fechada: pólens ficam acumulados no intake
+        servoCatraca.setPosition(CATRACA_FECHADA);
 
         imu = hardwareMap.get(IMU.class, "imu");
         IMU.Parameters parametrosImu = new IMU.Parameters(
@@ -369,7 +388,6 @@ public class Teste_Auto2 extends LinearOpMode {
             tagConfirmada = d.id;
             if (d.ftcPose != null) {
                 tagX = d.ftcPose.x;
-                tagY = d.ftcPose.y;
                 erroXMedio = d.ftcPose.x - alvoXDaTag(d.id);
                 temDadoTag = true;
             }
@@ -386,7 +404,6 @@ public class Teste_Auto2 extends LinearOpMode {
 
         double somaErroX = 0.0;
         double somaX = 0.0;
-        double somaY = 0.0;
         int n = 0;
         ElapsedTime t = new ElapsedTime();
 
@@ -396,7 +413,6 @@ public class Teste_Auto2 extends LinearOpMode {
             if (d != null && d.ftcPose != null && tagValida(d.id)) {
                 somaErroX += d.ftcPose.x - alvoXDaTag(d.id);
                 somaX += d.ftcPose.x;
-                somaY += d.ftcPose.y;
                 n++;
             }
             sleep(30);
@@ -406,7 +422,6 @@ public class Teste_Auto2 extends LinearOpMode {
 
         erroXMedio = somaErroX / n;
         tagX = somaX / n;
-        tagY = somaY / n;
         temDadoTag = true;
         return true;
     }
@@ -504,8 +519,36 @@ public class Teste_Auto2 extends LinearOpMode {
     }
 
     // =====================================================================
+    // INTAKE E CATRACA
+    // =====================================================================
+    // Liga/desliga o intake completo (motor + servos), como no teleop
+    private void ligarIntake(double potencia) {
+        motorIt.setPower(potencia);
+        servoitEsq.setPower(potencia);
+        servoitDir.setPower(potencia);
+    }
+
+    private void abrirCatraca() {
+        servoCatraca.setPosition(CATRACA_ABERTA);
+        sleep(TEMPO_CATRACA_MS);
+    }
+
+    private void fecharCatraca() {
+        servoCatraca.setPosition(CATRACA_FECHADA);
+        sleep(TEMPO_CATRACA_MS);
+    }
+
+    // =====================================================================
     // SHOOTER
     // =====================================================================
+    // Sobe a velocidade do shooter, abre a catraca e liga o intake para empurrar
+    // os pólens até o shooter. Depois freia o shooter e fecha a catraca de novo.
+    // Modo coleta: catraca fechada (pólens acumulam no intake) e shooter desligado
+    private void modoColeta() {
+        motorSh.setPower(0.0);
+        servoCatraca.setPosition(CATRACA_FECHADA);
+        sleep(TEMPO_CATRACA_MS);
+    }
     private void lancarElementos() {
         telemetry.addData("Etapa", "Lançando elementos");
         telemetry.update();
@@ -516,11 +559,16 @@ public class Teste_Auto2 extends LinearOpMode {
             idle();
         }
 
-        sleep(1000);
+        abrirCatraca();
+        ligarIntake(POT_INTAKE);
+        sleep(TEMPO_ALIMENTACAO_MS);
+        ligarIntake(0.0);
 
         motorSh.setPower(POT_SHOOTER_FREIO);
         sleep(SHOOTER_FREIO_MS);
         motorSh.setPower(0.0);
+
+        fecharCatraca();
     }
 
     // =====================================================================
@@ -573,9 +621,8 @@ public class Teste_Auto2 extends LinearOpMode {
 
     private void pararTudo() {
         pararTracao();
-        motorIt.setPower(0.0);
+        ligarIntake(0.0);
         motorSh.setPower(0.0);
-        servoLift.setPower(0.0);
     }
 
     // =====================================================================

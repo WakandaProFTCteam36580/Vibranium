@@ -253,15 +253,15 @@ public class Teleoperado extends OpMode {
         //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
         else if (gamepad2.b) {
             motor_it.setPower(-1.0);
-            servoit_esq.setPower(1.0);
-            servoit_dir.setPower(1.0);
+            servoit_esq.setPower(-1.0);
+            servoit_dir.setPower(-1.0);
             telemetry.addData("Intake", "cuspindo as esferas?!");
         }
         //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
         else {
             motor_it.setPower(0);
-            servoit_esq.setPower(1.0);
-            servoit_dir.setPower(1.0);
+            servoit_esq.setPower(0);
+            servoit_dir.setPower(0);
         }
         //====================================================================
 
