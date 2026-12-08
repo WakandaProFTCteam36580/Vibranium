@@ -9,7 +9,6 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
-import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.drive.AprilTagWebCam;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
@@ -29,9 +28,9 @@ public class Teleoperado extends OpMode {
 
 
     //SERVOS
-    public CRServo servoit_esq; //Porta de servos 0
-    public CRServo servoit_dir; //Porta de servos 1
+    public CRServo servoit_esq; //Porta de servos 0 (Speed)
     public Servo servo_catraca; //Porta de servo 2 (Torque)
+    public CRServo servoit_dir; //Porta de servos 4 (Speed)
 
     //---------------------------------------------
     //ALINHAMENTO COM APRILTAG (GAMEPAD 1 - BOTÃO X)
@@ -201,7 +200,7 @@ public class Teleoperado extends OpMode {
             }
 
         }
-
+//--------------------------------------------------------------------------------------------------
         // ---------
         // GAMEPAD 2
         // ---------
@@ -209,30 +208,36 @@ public class Teleoperado extends OpMode {
         //CONTROLE DO SHOOTER
         //-------------------
         if (gamepad2.right_bumper) {
-            motor_sh.setPower(0.78);
-            telemetry.addData("Shooter", "usando o jutsu bola de fogo em 78%");
+            motor_sh.setPower(1.0);
+            telemetry.addData("Shooter", "usando o jutsu bola de fogo para o néctar");
         }
-        //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+        //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
         else if (gamepad2.left_bumper) {
-            motor_sh.setPower(-0.07);
+            motor_sh.setPower(0.66);
             telemetry.addData("Shooter", "parando o jutsu bola de fogo");
         }
-        //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+        //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+        else if(gamepad2.right_trigger > 0.1) {
+            motor_sh.setPower(-0.07);
+            telemetry.addData("Shooter", "usano o jutsu bola de fogo para o pólen");
+        }
+        //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
         else {
             motor_sh.setPower(0);
         }
+        //========================================================================================
 
         //----------------------------------
         //PROGRAMANDO A PORTA DO ARMAZENADOR
         //----------------------------------
-        if (gamepad2.dpad_right) {
-            servo_catraca.setPosition(0.35); //Deitado
+        if (gamepad2.dpad_up) {
+            servo_catraca.setPosition(0.37); //Fechada
 
-            telemetry.addData("entrada para a flower", "aberta"); //VER SE É PRO SHOOTER OU PRA FLOWER
+            telemetry.addData("entrada para o shooter", "fechada"); //VER SE É PRO SHOOTER OU PRA FLOWER
         }
         //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-        else if (gamepad2.dpad_left) {
-            servo_catraca.setPosition(0.65); //Em pé
+        else if (gamepad2.dpad_down) {
+            servo_catraca.setPosition(0.0); //Aberta
 
             telemetry.addData("entrada para o shooter", "aberta"); //VER SE É PRA FLOWER OU PRO SHOOTER
         }
@@ -245,23 +250,21 @@ public class Teleoperado extends OpMode {
         //------------------
         if (gamepad2.a) {
             motor_it.setPower(1.0);
-            servoit_esq.setPower(1.0);
-            servoit_dir.setPower(1.0);
+            servoit_esq.setPower(-1.0);
+            servoit_dir.setPower(-1.0);
 
             telemetry.addData("Intake", "sugando tudo!");
         }
         //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
         else if (gamepad2.b) {
             motor_it.setPower(-1.0);
-            servoit_esq.setPower(1.0);
-            servoit_dir.setPower(1.0);
             telemetry.addData("Intake", "cuspindo as esferas?!");
         }
         //::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
         else {
             motor_it.setPower(0);
-            servoit_esq.setPower(1.0);
-            servoit_dir.setPower(1.0);
+            servoit_esq.setPower(0.0);
+            servoit_dir.setPower(0.0);
         }
         //====================================================================
 
